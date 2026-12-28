@@ -15,6 +15,7 @@ import { doctorsRouter } from './modules/doctors/doctors.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { notificationsRouter } from './modules/notifications/notifications.routes.js';
 import { patientsRouter } from './modules/patients/patients.routes.js';
+import { queueRouter } from './modules/queue/queue.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
 
 export function createApp(): Express {
@@ -38,6 +39,7 @@ export function createApp(): Express {
   app.use('/api/v1/patients', patientsRouter);
   app.use('/api/v1/doctors', doctorsRouter);
   app.use('/api/v1/appointments', appointmentsRouter);
+  app.use('/api/v1/queue', queueRouter);
   app.use('/api/v1/notifications', notificationsRouter);
 
   app.use(notFoundHandler);
