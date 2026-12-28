@@ -1,4 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
+import {
+  roleHasPermissions,
+  type Permission,
+} from '../config/permissions.js';
 import type { UserRole } from '../types/auth.types.js';
 import { AppError } from '../utils/AppError.js';
 import { ACCESS_TOKEN_COOKIE } from '../utils/cookies.js';
@@ -35,6 +39,7 @@ export function requireAuth(
       userId: payload.userId,
       role: payload.role,
       branchId: payload.branchId,
+      allowedBranchIds: payload.allowedBranchIds ?? [],
       sessionId: payload.sessionId,
     };
     next();
@@ -69,8 +74,33 @@ export function requireRoles(...allowedRoles: UserRole[]) {
 }
 
 /**
+ * Restricts route access based on extensible permission definitions.
+ */
+export function requirePermissions(...requiredPermissions: Permission[]) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      next(new AppError('Authentication required', 401, 'UNAUTHORIZED'));
+      return;
+    }
+
+    if (!roleHasPermissions(req.user.role, requiredPermissions)) {
+      next(
+        new AppError(
+          'You do not have permission to perform this action',
+          403,
+          'FORBIDDEN',
+        ),
+      );
+      return;
+    }
+
+    next();
+  };
+}
+
+/**
  * Enforces branch-level isolation. SUPER_ADMIN can access all branches;
- * branch-scoped staff must match the target branchId.
+ * branch-scoped users must have the target branchId in their authorized branch list.
  */
 export function requireBranchAccess(
   resolveBranchId: (req: Request) => string | undefined,
@@ -87,7 +117,11 @@ export function requireBranchAccess(
     }
 
     const targetBranchId = resolveBranchId(req);
-    if (!targetBranchId || req.user.branchId !== targetBranchId) {
+    if (
+      !targetBranchId ||
+      (!req.user.allowedBranchIds.includes(targetBranchId) &&
+        req.user.branchId !== targetBranchId)
+    ) {
       next(
         new AppError(
           'Access restricted to your assigned branch',

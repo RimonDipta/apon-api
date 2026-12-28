@@ -13,5 +13,6 @@ export interface AuthUser {
   userId: string;
   role: UserRole;
   branchId: string | null;
+  allowedBranchIds: string[];
   sessionId?: string;
 }
