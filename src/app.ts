@@ -9,7 +9,9 @@ import {
   corsMiddleware,
   helmetMiddleware,
 } from './middleware/security.js';
+import { analyticsRouter } from './modules/analytics/analytics.routes.js';
 import { appointmentsRouter } from './modules/appointments/appointments.routes.js';
+import { auditRouter } from './modules/audit/audit.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { billingRouter } from './modules/billing/billing.routes.js';
 import { diagnosticsRouter } from './modules/diagnostics/diagnostics.routes.js';
@@ -44,6 +46,8 @@ export function createApp(): Express {
   app.use('/api/v1/queue', queueRouter);
   app.use('/api/v1/diagnostics', diagnosticsRouter);
   app.use('/api/v1/billing', billingRouter);
+  app.use('/api/v1/analytics', analyticsRouter);
+  app.use('/api/v1/audit', auditRouter);
   app.use('/api/v1/notifications', notificationsRouter);
 
   app.use(notFoundHandler);
