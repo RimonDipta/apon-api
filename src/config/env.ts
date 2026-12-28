@@ -27,6 +27,7 @@ const envSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().min(1).default('7d'),
   COOKIE_DOMAIN: z.string().optional(),
   COOKIE_SECURE: booleanStringSchema,
+  COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).optional(),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(100),
 });
