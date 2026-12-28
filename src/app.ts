@@ -9,8 +9,11 @@ import {
   corsMiddleware,
   helmetMiddleware,
 } from './middleware/security.js';
+import { appointmentsRouter } from './modules/appointments/appointments.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { doctorsRouter } from './modules/doctors/doctors.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { notificationsRouter } from './modules/notifications/notifications.routes.js';
 import { patientsRouter } from './modules/patients/patients.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
 
@@ -33,6 +36,9 @@ export function createApp(): Express {
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/users', usersRouter);
   app.use('/api/v1/patients', patientsRouter);
+  app.use('/api/v1/doctors', doctorsRouter);
+  app.use('/api/v1/appointments', appointmentsRouter);
+  app.use('/api/v1/notifications', notificationsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

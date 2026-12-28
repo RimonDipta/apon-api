@@ -98,6 +98,31 @@ export function requirePermissions(...requiredPermissions: Permission[]) {
   };
 }
 
+export function requireAnyPermission(...acceptedPermissions: Permission[]) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      next(new AppError('Authentication required', 401, 'UNAUTHORIZED'));
+      return;
+    }
+
+    const hasAny = acceptedPermissions.some((permission) =>
+      roleHasPermissions(req.user!.role, [permission]),
+    );
+    if (!hasAny) {
+      next(
+        new AppError(
+          'You do not have permission to perform this action',
+          403,
+          'FORBIDDEN',
+        ),
+      );
+      return;
+    }
+
+    next();
+  };
+}
+
 /**
  * Enforces branch-level isolation. SUPER_ADMIN can access all branches;
  * branch-scoped users must have the target branchId in their authorized branch list.
