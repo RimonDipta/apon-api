@@ -11,6 +11,7 @@ import {
 } from './middleware/security.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { patientsRouter } from './modules/patients/patients.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
 
 export function createApp(): Express {
@@ -31,6 +32,7 @@ export function createApp(): Express {
   app.use('/api/v1/health', healthRouter);
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/users', usersRouter);
+  app.use('/api/v1/patients', patientsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

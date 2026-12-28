@@ -28,13 +28,42 @@ enum Gender {
 }
 
 enum AppointmentStatus {
+  REQUESTED
   SCHEDULED
   CONFIRMED
   CHECKED_IN
+  WAITING
   IN_CONSULTATION
   COMPLETED
   CANCELLED
   NO_SHOW
+  RESCHEDULED
+}
+
+enum ScheduleExceptionType {
+  UNAVAILABLE
+  HOLIDAY
+  TEMPORARY_HOURS
+}
+
+enum NotificationCategory {
+  APPOINTMENT
+  QUEUE
+  DIAGNOSTIC
+  BILLING
+  SYSTEM
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL_SIMULATED
+  SMS_SIMULATED
+}
+
+enum NotificationDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
 }
 
 enum QueueStatus {
@@ -52,6 +81,8 @@ enum DiagnosticOrderStatus {
   IN_PROCESSING
   PENDING_APPROVAL
   APPROVED
+  RELEASED
+  REJECTED
   CANCELLED
 }
 
@@ -112,6 +143,7 @@ model Branch {
   registeredPatients Patient[]                 @relation("PatientRegisteredBranch")
   patientProfiles    PatientBranchProfile[]
   doctorSchedules    DoctorBranchSchedule[]
+  scheduleExceptions DoctorScheduleException[]
   appointments       Appointment[]
   queueCounters      BranchQueueCounter[]
   queueEntries       QueueEntry[]
@@ -121,6 +153,7 @@ model Branch {
   payments           Payment[]
   refunds            Refund[]
   auditLogs          AuditLog[]
+  notifications      Notification[]
 
   @@index([isActive])
   @@map("branches")
@@ -151,6 +184,7 @@ model User {
   receivedPayments        Payment[]             @relation("PaymentReceivedBy")
   processedRefunds        Refund[]              @relation("RefundProcessedBy")
   auditLogs               AuditLog[]            @relation("AuditActor")
+  notifications           Notification[]        @relation("NotificationRecipient")
 
   @@index([role, isActive])
   @@index([primaryBranchId])
@@ -257,12 +291,13 @@ model Doctor {
   createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user                    User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user                    User                      @relation(fields: [userId], references: [id], onDelete: Restrict)
   branchSchedules         DoctorBranchSchedule[]
+  scheduleExceptions      DoctorScheduleException[]
   appointments            Appointment[]
   queueEntries            QueueEntry[]
-  orderedDiagnostics      DiagnosticOrder[]      @relation("DiagnosticOrderedByDoctor")
-  approvedDiagnosticItems DiagnosticOrderItem[]  @relation("DiagnosticApprovedByDoctor")
+  orderedDiagnostics      DiagnosticOrder[]         @relation("DiagnosticOrderedByDoctor")
+  approvedDiagnosticItems DiagnosticOrderItem[]     @relation("DiagnosticApprovedByDoctor")
 
   @@index([specialization, isActive])
   @@map("doctors")
@@ -275,6 +310,8 @@ model DoctorBranchSchedule {
   dayOfWeek           Int      @map("day_of_week") // 0 (Sunday) .. 6 (Saturday)
   startTime           String   @map("start_time") @db.VarChar(5) // HH:MM
   endTime             String   @map("end_time") @db.VarChar(5) // HH:MM
+  breakStartTime      String?  @map("break_start_time") @db.VarChar(5) // HH:MM
+  breakEndTime        String?  @map("break_end_time") @db.VarChar(5) // HH:MM
   slotDurationMinutes Int      @default(15) @map("slot_duration_minutes")
   consultationFee     Decimal  @map("consultation_fee") @db.Decimal(12, 2)
   roomNumber          String?  @map("room_number") @db.VarChar(32)
@@ -288,6 +325,25 @@ model DoctorBranchSchedule {
   @@unique([doctorId, branchId, dayOfWeek, startTime])
   @@index([branchId, dayOfWeek, isActive])
   @@map("doctor_branch_schedules")
+}
+
+model DoctorScheduleException {
+  id              String                @id @default(uuid()) @db.Uuid
+  doctorId        String                @map("doctor_id") @db.Uuid
+  branchId        String?               @map("branch_id") @db.Uuid
+  exceptionType   ScheduleExceptionType @map("exception_type")
+  startsAt        DateTime              @map("starts_at") @db.Timestamptz(6)
+  endsAt          DateTime              @map("ends_at") @db.Timestamptz(6)
+  reason          String                @db.VarChar(320)
+  createdByUserId String?               @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  doctor Doctor  @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([doctorId, startsAt, endsAt])
+  @@index([branchId, startsAt])
+  @@map("doctor_schedule_exceptions")
 }
 
 // ============================================================================
@@ -304,23 +360,41 @@ model Appointment {
   startsAt           DateTime          @map("starts_at") @db.Timestamptz(6)
   endsAt             DateTime          @map("ends_at") @db.Timestamptz(6)
   status             AppointmentStatus @default(SCHEDULED)
+  requiresAttention  Boolean           @default(false) @map("requires_attention")
+  rescheduledFromId  String?           @map("rescheduled_from_id") @db.Uuid
   reason             String?           @db.VarChar(320)
   cancellationReason String?           @map("cancellation_reason") @db.VarChar(320)
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  branch           Branch            @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  patient          Patient           @relation(fields: [patientId], references: [id], onDelete: Restrict)
-  doctor           Doctor            @relation(fields: [doctorId], references: [id], onDelete: Restrict)
-  bookedByUser     User?             @relation("AppointmentBookedBy", fields: [bookedByUserId], references: [id], onDelete: SetNull)
+  branch           Branch                     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  patient          Patient                    @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor           Doctor                     @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  bookedByUser     User?                      @relation("AppointmentBookedBy", fields: [bookedByUserId], references: [id], onDelete: SetNull)
   queueEntry       QueueEntry?
   diagnosticOrders DiagnosticOrder[]
   invoices         Invoice[]
+  statusHistory    AppointmentStatusHistory[]
 
   @@index([branchId, startsAt, status])
   @@index([doctorId, startsAt, status])
   @@index([patientId, startsAt])
   @@map("appointments")
+}
+
+model AppointmentStatusHistory {
+  id              String             @id @default(uuid()) @db.Uuid
+  appointmentId   String             @map("appointment_id") @db.Uuid
+  fromStatus      AppointmentStatus? @map("from_status")
+  toStatus        AppointmentStatus  @map("to_status")
+  changedByUserId String?            @map("changed_by_user_id") @db.Uuid
+  reason          String?            @db.VarChar(320)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([appointmentId, createdAt])
+  @@map("appointment_status_history")
 }
 
 model BranchQueueCounter {
@@ -443,6 +517,13 @@ model DiagnosticOrderItem {
   enteredAt          DateTime?    @map("entered_at") @db.Timestamptz(6)
   approvedByDoctorId String?      @map("approved_by_doctor_id") @db.Uuid
   approvedAt         DateTime?    @map("approved_at") @db.Timestamptz(6)
+  rejectionReason    String?      @map("rejection_reason") @db.VarChar(320)
+  releasedAt         DateTime?    @map("released_at") @db.Timestamptz(6)
+  releasedByUserId   String?      @map("released_by_user_id") @db.Uuid
+  reportFileKey      String?      @map("report_file_key") @db.VarChar(320)
+  reportFileName     String?      @map("report_file_name") @db.VarChar(200)
+  reportMimeType     String?      @map("report_mime_type") @db.VarChar(100)
+  reportFileSize     Int?         @map("report_file_size")
   createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -470,6 +551,7 @@ model Invoice {
   appointmentId     String?       @map("appointment_id") @db.Uuid
   diagnosticOrderId String?       @map("diagnostic_order_id") @db.Uuid
   status            InvoiceStatus @default(DRAFT)
+  currency          String        @default("BDT") @db.VarChar(8)
   subtotalAmount    Decimal       @map("subtotal_amount") @db.Decimal(12, 2)
   discountAmount    Decimal       @default(0) @map("discount_amount") @db.Decimal(12, 2)
   taxAmount         Decimal       @default(0) @map("tax_amount") @db.Decimal(12, 2)
@@ -522,6 +604,7 @@ model Payment {
   method           PaymentMethod
   status           PaymentStatus @default(COMPLETED)
   transactionRef   String?       @map("transaction_ref") @db.VarChar(120)
+  idempotencyKey   String?       @unique @map("idempotency_key") @db.VarChar(120)
   receivedByUserId String?       @map("received_by_user_id") @db.Uuid
   paidAt           DateTime      @default(now()) @map("paid_at") @db.Timestamptz(6)
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -585,4 +668,31 @@ model AuditLog {
   @@index([resourceType, resourceId])
   @@index([action, createdAt])
   @@map("audit_logs")
+}
+
+// ============================================================================
+// INTERNAL NOTIFICATIONS & OUTBOX
+// ============================================================================
+
+model Notification {
+  id              String                     @id @default(uuid()) @db.Uuid
+  recipientUserId String                     @map("recipient_user_id") @db.Uuid
+  branchId        String?                    @map("branch_id") @db.Uuid
+  category        NotificationCategory
+  title           String                     @db.VarChar(160)
+  message         String                     @db.VarChar(500)
+  resourceType    String?                    @map("resource_type") @db.VarChar(80)
+  resourceId      String?                    @map("resource_id") @db.VarChar(80)
+  channel         NotificationChannel        @default(IN_APP)
+  deliveryStatus  NotificationDeliveryStatus @default(SENT) @map("delivery_status")
+  isRead          Boolean                    @default(false) @map("is_read")
+  readAt          DateTime?                  @map("read_at") @db.Timestamptz(6)
+  createdAt       DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  recipient User    @relation("NotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  branch    Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  @@index([recipientUserId, isRead, createdAt])
+  @@index([branchId, createdAt])
+  @@map("notifications")
 }

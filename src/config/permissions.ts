@@ -11,6 +11,8 @@ export const PERMISSIONS = [
   'branches:manage',
   'patients:read_branch',
   'patients:read_own',
+  'patients:create',
+  'patients:update',
   'schedules:read_branch',
   'schedules:manage_own',
   'schedules:manage_branch',
@@ -32,6 +34,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'users:manage_status',
     'branches:read',
     'patients:read_branch',
+    'patients:create',
+    'patients:update',
     'schedules:read_branch',
     'schedules:manage_branch',
     'diagnostics:read_branch',
@@ -40,6 +44,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   RECEPTIONIST: [
     'branches:read',
     'patients:read_branch',
+    'patients:create',
+    'patients:update',
     'schedules:read_branch',
   ],
   DOCTOR: [
