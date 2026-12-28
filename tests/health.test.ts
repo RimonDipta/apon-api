@@ -64,3 +64,16 @@ describe('404 Not Found handler', () => {
     expect(response.body.error.code).toBe('NOT_FOUND');
   });
 });
+
+describe('OpenAPI / Swagger Documentation', () => {
+  it('serves OpenAPI 3.0.3 specification JSON at /api/v1/openapi.json', async () => {
+    const app = createApp();
+    const res = await request(app).get('/api/v1/openapi.json');
+
+    expect(res.status).toBe(200);
+    expect(res.body.openapi).toBe('3.0.3');
+    expect(res.body.paths['/auth/login']).toBeDefined();
+    expect(res.body.paths['/appointments']).toBeDefined();
+    expect(res.body.paths['/billing/invoices']).toBeDefined();
+  });
+});

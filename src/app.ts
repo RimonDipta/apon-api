@@ -1,5 +1,7 @@
 import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
+import swaggerUi from 'swagger-ui-express';
+import { openApiSpec } from './docs/openapi.js';
 import { csrfProtection } from './middleware/csrf.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFoundHandler } from './middleware/notFound.js';
@@ -37,6 +39,10 @@ export function createApp(): Express {
   app.use(csrfProtection);
 
   app.use('/api/v1', apiRateLimiter);
+  app.get('/api/v1/openapi.json', (_req, res) => {
+    res.status(200).json(openApiSpec);
+  });
+  app.use('/api/v1/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
   app.use('/api/v1/health', healthRouter);
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/users', usersRouter);
