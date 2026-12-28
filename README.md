@@ -65,6 +65,21 @@ Never commit `.env` or real credentials.
 | `npm test` | Run Vitest test suite |
 | `npm run prisma:validate` | Validate Prisma schema |
 | `npm run prisma:generate` | Generate Prisma Client |
+| `npm run prisma:migrate:deploy` | Apply database migrations to PostgreSQL |
+| `npm run prisma:seed` | Seed fictional development data |
+
+## Database Setup
+
+1. Ensure PostgreSQL is running and create the database (e.g., `apon_health`).
+2. Configure `DATABASE_URL` in `.env` (see `.env.example`).
+3. Apply migrations and seed development data:
+
+```bash
+npx prisma migrate deploy
+npx prisma db seed
+```
+
+See `prisma/schema.prisma` and `prisma/migrations/0001_init_apon_health/migration.sql` for the relational schema, PostgreSQL `EXCLUDE USING gist` appointment overlap protection, financial `CHECK` constraints, and immutable `audit_logs` trigger.
 
 ## Health Check
 
